@@ -16,6 +16,7 @@ export interface KBMState {
   cancelPressed: boolean;
   digitSelect: number | null;
   navDir: 'up' | 'down' | 'left' | 'right' | null;
+  tabDelta: -1 | 0 | 1;
   zoomDelta: number;
   pausePressed: boolean;
   debugTogglePressed: boolean;
@@ -53,6 +54,7 @@ export class KeyboardMouseInput {
   private cancelEdge = false;
   private digitSelectEdge: number | null = null;
   private navDirEdge: 'up' | 'down' | 'left' | 'right' | null = null;
+  private tabDeltaEdge: -1 | 0 | 1 = 0;
   private zoomDelta = 0;
   private pauseEdge = false;
   private debugEdge = false;
@@ -127,6 +129,7 @@ export class KeyboardMouseInput {
     this.cancelEdge = false;
     this.digitSelectEdge = null;
     this.navDirEdge = null;
+    this.tabDeltaEdge = 0;
     this.zoomDelta = 0;
   }
 
@@ -144,6 +147,8 @@ export class KeyboardMouseInput {
       else if (code === 'KeyS' || code === 'ArrowDown') this.navDirEdge = 'down';
       else if (code === 'KeyA' || code === 'ArrowLeft') this.navDirEdge = 'left';
       else if (code === 'KeyD' || code === 'ArrowRight') this.navDirEdge = 'right';
+      else if (code === 'KeyZ' || code === 'BracketLeft' || code === 'PageUp') this.tabDeltaEdge = -1;
+      else if (code === 'KeyC' || code === 'BracketRight' || code === 'PageDown') this.tabDeltaEdge = 1;
       else if (code >= 'Digit1' && code <= 'Digit9') this.digitSelectEdge = Number(code.slice(5));
       else if (code === 'Escape') this.pauseEdge = true;
       else if (code === 'Backquote' || code === 'F3') this.debugEdge = true;
@@ -240,6 +245,7 @@ export class KeyboardMouseInput {
       cancelPressed: this.cancelEdge,
       digitSelect: this.digitSelectEdge,
       navDir: this.navDirEdge,
+      tabDelta: this.tabDeltaEdge,
       zoomDelta: this.zoomDelta,
       pausePressed: this.pauseEdge,
       debugTogglePressed: this.debugEdge,
@@ -256,6 +262,7 @@ export class KeyboardMouseInput {
     this.cancelEdge = false;
     this.digitSelectEdge = null;
     this.navDirEdge = null;
+    this.tabDeltaEdge = 0;
     this.zoomDelta = 0;
     this.pauseEdge = false;
     this.debugEdge = false;

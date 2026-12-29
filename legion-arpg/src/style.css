@@ -1161,3 +1161,45 @@ body,
   flex-direction: column;
   gap: 3px;
 }
+
+.tab-nav-hint {
+  font-size: 10px;
+  color: #7dd3fc;
+  text-align: center;
+  margin-bottom: 5px;
+  letter-spacing: 0.03em;
+}
+
+.skill-switch-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.skill-slot-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: #93c5fd;
+}
+
+.skill-dots {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  margin-right: 4px;
+}
+
+.skill-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.4);
+  cursor: pointer;
+}
+
+.skill-dot.active {
+  background: #38bdf8;
+  box-shadow: 0 0 6px rgba(56, 189, 248, 0.85);
+}

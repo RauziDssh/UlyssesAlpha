@@ -1,4 +1,8 @@
-import { GLOBAL_ACTIONS, INDIVIDUAL_ACTIONS } from '../config/skills';
+import {
+  getIndividualActionsForActor,
+  GLOBAL_ACTIONS,
+  INDIVIDUAL_ACTOR_ORDER,
+} from '../config/skills';
 import type { CommandTab } from '../command/CommandController';
 import type { Simulation } from '../core/Simulation';
 import { renderStrategyMapTab } from './StrategyMap';
@@ -6,6 +10,7 @@ import { renderStrategyMapTab } from './StrategyMap';
 export interface CommandHUDCallbacks {
   onSelectTab: (tab: CommandTab) => void;
   onSelectAction: (actionDefId: string) => void;
+  onCycleActorSkill: (actorId: string, delta: -1 | 1) => void;
   onSelectEnemy: (enemyId: string) => void;
   onAddDraft: () => void;
   onRemoveDraft: (index: number) => void;
@@ -40,6 +45,12 @@ export class CommandHUD {
         this.callbacks.onSelectTab(el.dataset.tab as CommandTab);
       } else if (action === 'select-act' && el.dataset.id) {
         this.callbacks.onSelectAction(el.dataset.id);
+      } else if (action === 'cycle-skill' && el.dataset.actor && el.dataset.delta) {
+        e.stopPropagation();
+        this.callbacks.onCycleActorSkill(
+          el.dataset.actor,
+          Number(el.dataset.delta) > 0 ? 1 : -1,
+        );
       } else if (action === 'select-enemy' && el.dataset.id) {
         this.callbacks.onSelectEnemy(el.dataset.id);
       } else if (action === 'add') {
@@ -84,6 +95,8 @@ export class CommandHUD {
     const sig = JSON.stringify({
       tab: ctrl.activeTab,
       sel: ctrl.selectedActionDefId,
+      actor: ctrl.selectedActorId,
+      slots: Array.from(ctrl.selectedSkillIndexByActor.entries()),
       e: ctrl.selectedEnemyId,
       d: draftIds,
       en: Math.floor(sim.commandEnergy.value),
@@ -98,49 +111,93 @@ export class CommandHUD {
     if (sig === this.lastRenderSignature) return;
     this.lastRenderSignature = sig;
 
-    const actionList = ctrl.activeTab === 'individual' ? INDIVIDUAL_ACTIONS : GLOBAL_ACTIONS;
-    const actionButtons = actionList
-      .map((a, idx) => {
-        const selected = ctrl.selectedActionDefId === a.id ? 'selected' : '';
-        const unit = a.actorId ? sim.units.find((u) => u.id === a.actorId) : undefined;
-        const cd = sim.getActionCooldown(a.id);
-        const onCd = cd > 0.05;
-        const cdPct = onCd ? Math.min(100, Math.round((cd / Math.max(1, a.cooldownSec)) * 100)) : 0;
-        const effCost = sim.getEffectiveActionCost(a.cost);
-        const costLabel = effCost !== a.cost ? `${effCost} (基${a.cost})` : `${a.cost}`;
+    const actionButtons =
+      ctrl.activeTab === 'individual'
+        ? INDIVIDUAL_ACTOR_ORDER.map((actorId, idx) => {
+            const skills = getIndividualActionsForActor(actorId);
+            const selInfo = ctrl.getSelectedSkillForActor(actorId);
+            const a = skills[selInfo.index] ?? skills[0];
+            const isSelectedActor = ctrl.selectedActorId === actorId;
+            const unit = sim.units.find((u) => u.id === actorId);
+            const cd = sim.getActionCooldown(a.id);
+            const onCd = cd > 0.05;
+            const cdPct = onCd ? Math.min(100, Math.round((cd / Math.max(1, a.cooldownSec)) * 100)) : 0;
+            const effCost = sim.getEffectiveActionCost(a.cost);
+            const costLabel = effCost !== a.cost ? `${effCost} (基${a.cost})` : `${a.cost}`;
+            const alreadyInDraft = sim.actionQueue.draft.some((e) => e.actorId === actorId);
 
-        const alreadyInDraft =
-          a.scope === 'Individual'
-            ? sim.actionQueue.draft.some((e) => e.actorId === a.actorId)
-            : a.scope === 'GlobalCombo'
-              ? sim.actionQueue.draft.some((e) => e.kind === 'GlobalCombo')
-              : false;
+            const hpTag = unit ? `HP ${unit.hp}/${unit.maxHp}` : actorId;
+            const cdBadge = onCd
+              ? `<span class="cd-badge active">CD ${cd.toFixed(1)}s (選択不可)</span>`
+              : `<span class="cd-badge ready">READY</span>`;
+            const cdBar = onCd
+              ? `<div class="cd-bar-track"><div class="cd-bar-fill" style="width:${cdPct}%"></div></div>`
+              : '';
 
-        const hpTag = unit ? `HP ${unit.hp}/${unit.maxHp}` : '全体指示';
-        const cdBadge = onCd
-          ? `<span class="cd-badge active">CD ${cd.toFixed(1)}s (選択不可)</span>`
-          : `<span class="cd-badge ready">READY</span>`;
-        const cdBar = onCd
-          ? `<div class="cd-bar-track"><div class="cd-bar-fill" style="width:${cdPct}%"></div></div>`
-          : '';
+            const slotDots = skills
+              .map(
+                (sk, sIdx) =>
+                  `<span class="skill-dot ${sIdx === selInfo.index ? 'active' : ''}" data-action="select-act" data-id="${sk.id}" title="${sk.name}"></span>`,
+              )
+              .join('');
 
-        return `
-          <button class="cmd-btn ${selected} ${onCd ? 'on-cooldown' : ''} ${alreadyInDraft ? 'unaffordable' : ''}" data-action="select-act" data-id="${a.id}">
-            <div class="cmd-btn-top">
-              <span class="cmd-key">[${idx + 1}]</span>
-              <strong>${a.actorId ? `${a.actorId} ` : ''}${a.name}</strong>
-              <span class="cmd-cost">${costLabel}</span>
-            </div>
-            <div class="cmd-desc">${a.description}</div>
-            <div class="cmd-meta-row">
-              <span class="cmd-meta">${hpTag}${alreadyInDraft ? ' • 積込済' : ''}</span>
-              ${cdBadge}
-            </div>
-            ${cdBar}
-          </button>
-        `;
-      })
-      .join('');
+            return `
+              <div class="cmd-btn ${isSelectedActor ? 'selected' : ''} ${onCd ? 'on-cooldown' : ''} ${alreadyInDraft ? 'unaffordable' : ''}" data-action="select-act" data-id="${a.id}">
+                <div class="cmd-btn-top">
+                  <span class="cmd-key">[${idx + 1}]</span>
+                  <strong>${actorId} ${a.name}</strong>
+                  <span class="cmd-cost">${costLabel}</span>
+                </div>
+                <div class="skill-switch-row">
+                  <button class="mini-btn" data-action="cycle-skill" data-actor="${actorId}" data-delta="-1">◀</button>
+                  <span class="skill-slot-label">技 ${selInfo.index + 1}/${selInfo.total}</span>
+                  <div class="skill-dots">${slotDots}</div>
+                  <button class="mini-btn" data-action="cycle-skill" data-actor="${actorId}" data-delta="1">▶</button>
+                </div>
+                <div class="cmd-desc">${a.description}</div>
+                <div class="cmd-meta-row">
+                  <span class="cmd-meta">${hpTag}${alreadyInDraft ? ' • 積込済' : ''}</span>
+                  ${cdBadge}
+                </div>
+                ${cdBar}
+              </div>
+            `;
+          }).join('')
+        : GLOBAL_ACTIONS.map((a, idx) => {
+            const selected = ctrl.selectedActionDefId === a.id ? 'selected' : '';
+            const cd = sim.getActionCooldown(a.id);
+            const onCd = cd > 0.05;
+            const cdPct = onCd ? Math.min(100, Math.round((cd / Math.max(1, a.cooldownSec)) * 100)) : 0;
+            const effCost = sim.getEffectiveActionCost(a.cost);
+            const costLabel = effCost !== a.cost ? `${effCost} (基${a.cost})` : `${a.cost}`;
+            const alreadyInDraft =
+              a.scope === 'GlobalCombo'
+                ? sim.actionQueue.draft.some((e) => e.kind === 'GlobalCombo')
+                : false;
+
+            const cdBadge = onCd
+              ? `<span class="cd-badge active">CD ${cd.toFixed(1)}s (選択不可)</span>`
+              : `<span class="cd-badge ready">READY</span>`;
+            const cdBar = onCd
+              ? `<div class="cd-bar-track"><div class="cd-bar-fill" style="width:${cdPct}%"></div></div>`
+              : '';
+
+            return `
+              <button class="cmd-btn ${selected} ${onCd ? 'on-cooldown' : ''} ${alreadyInDraft ? 'unaffordable' : ''}" data-action="select-act" data-id="${a.id}">
+                <div class="cmd-btn-top">
+                  <span class="cmd-key">[${idx + 1}]</span>
+                  <strong>${a.name}</strong>
+                  <span class="cmd-cost">${costLabel}</span>
+                </div>
+                <div class="cmd-desc">${a.description}</div>
+                <div class="cmd-meta-row">
+                  <span class="cmd-meta">全体指示${alreadyInDraft ? ' • 積込済' : ''}</span>
+                  ${cdBadge}
+                </div>
+                ${cdBar}
+              </button>
+            `;
+          }).join('');
 
     const aliveEnemies = sim.enemies.filter((e) => e.isAlive);
     const enemyList = aliveEnemies
@@ -208,8 +265,9 @@ export class CommandHUD {
         </div>
 
         <aside class="${leftDockClass}">
+          <div class="tab-nav-hint">[L1 / Z] ◀ タブ切替 ▶ [R1 / C]</div>
           <div class="tab-row ${isOp ? 'three-tabs' : ''}">
-            <button class="tab-btn ${ctrl.activeTab === 'individual' ? 'active' : ''}" data-action="tab" data-tab="individual">個別技 (9)</button>
+            <button class="tab-btn ${ctrl.activeTab === 'individual' ? 'active' : ''}" data-action="tab" data-tab="individual">個別技 (9×3)</button>
             <button class="tab-btn ${ctrl.activeTab === 'global' ? 'active' : ''}" data-action="tab" data-tab="global">全体指示 (5)</button>
             ${isOp ? `<button class="tab-btn ${ctrl.activeTab === 'strategy' ? 'active' : ''}" data-action="tab" data-tab="strategy">作戦マップ</button>` : ''}
           </div>
@@ -235,10 +293,11 @@ export class CommandHUD {
         </aside>
 
         <div class="cmd-bottom-bar">
-          <span>[W/S・↑/↓] ${isStrategyTab ? '拠点選択' : '技選択'}</span>
-          <span>[A/D・←/→] タブ切替</span>
+          <span>[W/S・↑/↓] ${isStrategyTab ? '拠点選択' : ctrl.activeTab === 'individual' ? 'キャラ選択' : '全体指示選択'}</span>
+          ${ctrl.activeTab === 'individual' ? '<span>[A/D・←/→] 固有技切替(3種)</span>' : ''}
+          <span>[L1/R1・Z/C] タブ切替</span>
           <span>[E/Space/□/×] ${isStrategyTab ? '目的マーカー' : '追加(即キープ)'}</span>
-          <span>[Q/右クリック/R1] リセット</span>
+          <span>[Q/右クリック/○] リセット</span>
           <span>[Shift/L2] 離すと戦闘へ</span>
         </div>
       </div>

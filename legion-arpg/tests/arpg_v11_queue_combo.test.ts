@@ -301,24 +301,37 @@ describe('Legion ARPG v1.1 Queue Equivalency, Synergies, GlobalCombo, Formation 
     expect(sim.statuses.hasStatus('A2', 'barrier')).toBe(false);
     expect(sim.statuses.hasStatus(sim.enemies[0].id, 'vulnerable')).toBe(false);
 
-    // Enter CommandPause and test Up/Down focus navigation + Left/Right tab switching
+    // Enter CommandPause and test Up/Down character focus + Left/Right multi-skill cycling + L1/R1 tab switching
     sim.stepFrame(1 / 60, { ...createEmptyInput(), commandPauseHeld: true });
     expect(sim.commandController.activeTab).toBe('individual');
     expect(sim.commandController.selectedActionDefId).toBe('skill_A1_bind_strike');
 
+    // Left/Right cycles A1's multiple unique skills
+    sim.stepFrame(1 / 60, { ...createEmptyInput(), commandPauseHeld: true, uiDpadDir: 'right' });
+    expect(sim.commandController.selectedActionDefId).toBe('skill_A1_heavy_bind');
+    sim.stepFrame(1 / 60, { ...createEmptyInput(), commandPauseHeld: true, uiDpadDir: 'right' });
+    expect(sim.commandController.selectedActionDefId).toBe('skill_A1_iron_stance');
+    sim.stepFrame(1 / 60, { ...createEmptyInput(), commandPauseHeld: true, uiDpadDir: 'left' });
+    expect(sim.commandController.selectedActionDefId).toBe('skill_A1_heavy_bind');
+
+    // Up/Down switches between characters while remembering each character's selected skill
     sim.stepFrame(1 / 60, { ...createEmptyInput(), commandPauseHeld: true, uiDpadDir: 'down' });
     expect(sim.commandController.selectedActionDefId).toBe('skill_A2_combo_slash');
 
     sim.stepFrame(1 / 60, { ...createEmptyInput(), commandPauseHeld: true, uiDpadDir: 'up' });
-    expect(sim.commandController.selectedActionDefId).toBe('skill_A1_bind_strike');
+    expect(sim.commandController.selectedActionDefId).toBe('skill_A1_heavy_bind');
 
-    // Switch to Global tab and move focus down
-    sim.stepFrame(1 / 60, { ...createEmptyInput(), commandPauseHeld: true, uiDpadDir: 'right' });
+    // L1/R1 (uiTabDelta) switches to Global tab and moves focus down
+    sim.stepFrame(1 / 60, { ...createEmptyInput(), commandPauseHeld: true, uiTabDelta: 1 });
     expect(sim.commandController.activeTab).toBe('global');
     expect(sim.commandController.selectedActionDefId).toBe('global_legion_combo');
 
     sim.stepFrame(1 / 60, { ...createEmptyInput(), commandPauseHeld: true, uiDpadDir: 'down' });
     expect(sim.commandController.selectedActionDefId).toBe('global_formation_offensive');
+
+    // L1 (uiTabDelta: -1) returns to Individual tab
+    sim.stepFrame(1 / 60, { ...createEmptyInput(), commandPauseHeld: true, uiTabDelta: -1 });
+    expect(sim.commandController.activeTab).toBe('individual');
   });
 
   it('Instant Queue Persistence, Reset, Cooldown Blocking & Execution Banner', () => {

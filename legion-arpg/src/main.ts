@@ -54,6 +54,7 @@ function bootstrap(): void {
   const commandHUD = new CommandHUD(commandRoot, {
     onSelectTab: (tab) => sim.commandController.setTab(tab),
     onSelectAction: (id) => sim.commandController.selectAction(id),
+    onCycleActorSkill: (actorId, delta) => sim.commandController.cycleActorSkill(delta, actorId),
     onSelectEnemy: (id) => sim.commandController.setTargetEnemy(id),
     onAddDraft: () => {
       sim.addSelectedActionToQueue();

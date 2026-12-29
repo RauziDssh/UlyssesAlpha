@@ -90,6 +90,12 @@ export class InputRouter {
     const effectiveQueueHeld = !inCommand && !this.requireQueueTriggerRelease && rawQueueHeld;
     const effectiveQueuePress = !this.requireQueueTriggerRelease && rawQueuePress;
 
+    let uiTabDelta: -1 | 0 | 1 = 0;
+    if (inCommand) {
+      if (g.parryPressed || k.tabDelta === 1) uiTabDelta = 1;
+      else if (g.l1Pressed || k.tabDelta === -1) uiTabDelta = -1;
+    }
+
     const simInput: SimInputFrame = {
       moveLocal: move,
       cameraYaw,
@@ -102,13 +108,14 @@ export class InputRouter {
       weaponTransformPressed: !inCommand && (k.weaponTransformPressed || g.weaponTransformPressed),
       cancelPressed: !inCommand && rawCancel,
       commandPauseHeld,
-      // CommandPause UI inputs
+      // CommandPause UI inputs (L1/R1 or Z/C switch tabs; Left/Right switch character skills)
       uiAddPressed: inCommand && rawQueuePress,
       uiCommitPressed: inCommand && rawEvade,
-      uiCancelPressed: inCommand && (rawParry || rawCancel),
+      uiCancelPressed: inCommand && (k.parryPressed || rawCancel),
       uiCycleTargetPressed: inCommand && rawLock,
       uiDigitSelect: inCommand ? k.digitSelect : null,
       uiDpadDir: inCommand ? (g.dpadDir ?? k.navDir) : null,
+      uiTabDelta,
       commandDirection: null,
     };
 

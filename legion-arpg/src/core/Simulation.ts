@@ -81,6 +81,7 @@ export interface SimInputFrame {
   uiCycleTargetPressed: boolean;
   uiDigitSelect: number | null;
   uiDpadDir: 'up' | 'down' | 'left' | 'right' | null;
+  uiTabDelta?: -1 | 0 | 1;
   commandDirection: Vec2 | null;
 }
 
@@ -103,6 +104,7 @@ export function createEmptyInput(cameraYaw = 0): SimInputFrame {
     uiCycleTargetPressed: false,
     uiDigitSelect: null,
     uiDpadDir: null,
+    uiTabDelta: 0,
     commandDirection: null,
   };
 }
@@ -570,6 +572,7 @@ export class Simulation {
         uiCycleTargetPressed: false,
         uiDigitSelect: null,
         uiDpadDir: null,
+        uiTabDelta: 0,
       };
     }
 
@@ -911,8 +914,9 @@ export class Simulation {
       const next = alive[(idx + 1) % alive.length];
       if (next) this.commandController.setTargetEnemy(next.id);
     }
-    if (input.uiDpadDir === 'left') this.commandController.cycleTab(-1, this.gameMode === 'operation');
-    if (input.uiDpadDir === 'right') this.commandController.cycleTab(1, this.gameMode === 'operation');
+    // L1/R1 (or Z/C / [/]) switches tactical tabs
+    if (input.uiTabDelta === -1) this.commandController.cycleTab(-1, this.gameMode === 'operation');
+    if (input.uiTabDelta === 1) this.commandController.cycleTab(1, this.gameMode === 'operation');
 
     // Strategy Map tab controls (Section 15.4: no queue add/drain while viewing Strategy Map)
     if (this.commandController.activeTab === 'strategy' && this.gameMode === 'operation') {
@@ -931,6 +935,10 @@ export class Simulation {
 
     if (input.uiDpadDir === 'up') this.commandController.moveActionSelection(-1);
     if (input.uiDpadDir === 'down') this.commandController.moveActionSelection(1);
+    if (this.commandController.activeTab === 'individual') {
+      if (input.uiDpadDir === 'left') this.commandController.cycleActorSkill(-1);
+      if (input.uiDpadDir === 'right') this.commandController.cycleActorSkill(1);
+    }
 
     // E / Square or Space / Cross immediately adds selected action to queue (no separate commit required)
     if (input.uiAddPressed || input.uiCommitPressed) {

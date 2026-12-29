@@ -17,6 +17,7 @@ export interface GamepadState {
   commandPauseHeld: boolean;
   attackPressed: boolean;
   parryPressed: boolean;
+  l1Pressed: boolean;
   evadePressed: boolean;
   lockTogglePressed: boolean;
   queueTriggerPressed: boolean;
@@ -52,6 +53,7 @@ export class DualSenseGamepadInput {
 
   private prevR2 = false;
   private prevR1 = false;
+  private prevL1 = false;
   private prevCross = false;
   private prevCircle = false;
   private prevSquare = false;
@@ -104,6 +106,7 @@ export class DualSenseGamepadInput {
     this.l2Latched = false;
     this.prevR2 = false;
     this.prevR1 = false;
+    this.prevL1 = false;
     this.prevCross = false;
     this.prevCircle = false;
     this.prevSquare = false;
@@ -176,6 +179,7 @@ export class DualSenseGamepadInput {
         commandPauseHeld: false,
         attackPressed: false,
         parryPressed: false,
+        l1Pressed: false,
         evadePressed: false,
         lockTogglePressed: false,
         queueTriggerPressed: false,
@@ -202,6 +206,7 @@ export class DualSenseGamepadInput {
 
     const r2Val = pad.buttons[7]?.value ?? (pad.buttons[7]?.pressed ? 1 : 0);
     const r2Now = r2Val >= this.r2Threshold;
+    const l1Now = Boolean(pad.buttons[4]?.pressed);
     const r1Now = Boolean(pad.buttons[5]?.pressed);
     const crossNow = Boolean(pad.buttons[0]?.pressed);
     const circleNow = Boolean(pad.buttons[1]?.pressed);
@@ -218,6 +223,7 @@ export class DualSenseGamepadInput {
     const weaponTransformPressed = transformChordNow && !this.prevTransformChord;
 
     const attackPressed = r2Now && !this.prevR2;
+    const l1Pressed = l1Now && !this.prevL1;
     const parryPressed = !transformChordNow && r1Now && !this.prevR1;
     const evadePressed = crossNow && !this.prevCross;
     const cancelPressed = circleNow && !this.prevCircle;
@@ -246,6 +252,7 @@ export class DualSenseGamepadInput {
     }
 
     this.prevR2 = r2Now;
+    this.prevL1 = l1Now;
     this.prevR1 = r1Now;
     this.prevCross = crossNow;
     this.prevCircle = circleNow;
@@ -267,6 +274,7 @@ export class DualSenseGamepadInput {
       commandPauseHeld: this.l2Latched,
       attackPressed,
       parryPressed,
+      l1Pressed,
       evadePressed,
       lockTogglePressed,
       queueTriggerPressed,
