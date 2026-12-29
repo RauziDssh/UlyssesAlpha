@@ -1,4 +1,32 @@
+import { forwardFromHeading } from '../core/Math2D';
 import type { Simulation } from '../core/Simulation';
+
+/**
+ * Renders the player/leader directional marker (forward cone + arrowhead) on the strategic SVG map.
+ * Map coordinates: +X is right (+sx), +Z is up (-sy).
+ */
+function renderPlayerMarkerSvg(cx: number, cy: number, facing: number, scale = 1): string {
+  const fwd = forwardFromHeading(facing);
+  // Convert world forward (fx, fz) to SVG screen vector (sx, sy) where +Z is up (-sy)
+  const sx = fwd.x;
+  const sy = -fwd.z;
+  // SVG rotation angle in degrees where 0 deg points straight up (0, -1)
+  const angleDeg = (Math.atan2(sx, -sy) * 180) / Math.PI;
+
+  const coneLen = 17 * scale;
+  const coneHalfW = 9.5 * scale;
+  const tipY = -7.5 * scale;
+  const backY = 5.5 * scale;
+  const wingX = 5.2 * scale;
+  const notchY = 2.6 * scale;
+
+  return `
+    <g transform="translate(${cx.toFixed(1)}, ${cy.toFixed(1)}) rotate(${angleDeg.toFixed(1)})">
+      <path d="M 0 0 L ${(-coneHalfW).toFixed(1)} ${(-coneLen).toFixed(1)} A ${coneLen.toFixed(1)} ${coneLen.toFixed(1)} 0 0 1 ${coneHalfW.toFixed(1)} ${(-coneLen).toFixed(1)} Z" fill="rgba(250,204,21,0.28)" stroke="rgba(250,204,21,0.55)" stroke-width="0.9"/>
+      <polygon points="0,${tipY.toFixed(1)} ${wingX.toFixed(1)},${backY.toFixed(1)} 0,${notchY.toFixed(1)} ${(-wingX).toFixed(1)},${backY.toFixed(1)}" fill="#facc15" stroke="#0f172a" stroke-width="${(1.3 * scale).toFixed(1)}" stroke-linejoin="round"/>
+    </g>
+  `;
+}
 
 /**
  * Renders a compact SVG tactical minimap for CombatHUD (Section 15.4).
@@ -45,8 +73,9 @@ export function renderMiniMapSvg(sim: Simulation): string {
     })
     .join('');
 
-  const lx = toMapX(leader.position.x).toFixed(1);
-  const ly = toMapY(leader.position.z).toFixed(1);
+  const lx = toMapX(leader.position.x);
+  const ly = toMapY(leader.position.z);
+  const playerMarker = renderPlayerMarkerSvg(lx, ly, leader.facing, 0.9);
 
   return `
     <div class="minimap-box">
@@ -57,7 +86,7 @@ export function renderMiniMapSvg(sim: Simulation): string {
         <line x1="0" y1="${size / 2}" x2="${size}" y2="${size / 2}" stroke="#1e293b" stroke-width="1"/>
         ${revCircle}
         ${nodeEls}
-        <circle cx="${lx}" cy="${ly}" r="4.5" fill="#facc15" stroke="#fff" stroke-width="1.3"/>
+        ${playerMarker}
       </svg>
     </div>
   `;
@@ -128,8 +157,9 @@ export function renderStrategyMapTab(sim: Simulation): string {
     .join('');
 
   const leader = sim.getLeader();
-  const lx = toX(leader.position.x).toFixed(1);
-  const ly = toY(leader.position.z).toFixed(1);
+  const lx = toX(leader.position.x);
+  const ly = toY(leader.position.z);
+  const playerMarker = renderPlayerMarkerSvg(lx, ly, leader.facing, 1.25);
 
   const selectedNode = op.getNode(sim.commandController.selectedNodeId) ?? op.nodes[0];
   const nodeSample = op.sampleAt(selectedNode.position, tick);
@@ -176,12 +206,12 @@ export function renderStrategyMapTab(sim: Simulation): string {
           ${cellsSvg}
           ${revCircle}
           ${nodePins}
-          <circle cx="${lx}" cy="${ly}" r="6" fill="#facc15" stroke="#0f172a" stroke-width="1.8"/>
+          ${playerMarker}
         </svg>
         <div class="strategy-legend">
           <span class="leg-pos">■ 正優勢(+) 回復↑/消費↓</span>
           <span class="leg-neg">■ 負優勢(−) 回復↓/消費↑</span>
-          <span class="leg-you">● 自レギオン</span>
+          <span class="leg-you">▲ 自レギオン(向き)</span>
         </div>
       </div>
 

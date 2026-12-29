@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { getActionDef } from '../config/skills';
 import type { Simulation } from '../core/Simulation';
+import { preloadExternalVfxTextures } from './AnimeStyle';
 import {
   animateEnemyRig,
   animateHumanoidRig,
@@ -10,6 +11,7 @@ import {
   type HumanoidRig,
 } from './CharacterRigs';
 import { EffectsRenderer } from './Effects';
+import { modelLibrary } from './ModelLibrary';
 
 /**
  * Three.js WebGL2 3D Arena, 9-unit articulated Party, 3-tier articulated Enemies,
@@ -22,6 +24,7 @@ export class CharacterRenderer {
 
   private unitRigs = new Map<string, HumanoidRig>();
   private enemyRigs = new Map<string, EnemyRig>();
+  private lastModelVersion = -1;
   private magiLine: THREE.Line;
   private telegraphGroup = new THREE.Group();
   private commandPreviewGroup = new THREE.Group();
@@ -35,19 +38,22 @@ export class CharacterRenderer {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.08;
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x0b1220);
     this.scene.fog = new THREE.Fog(0x0b1220, 35, 90);
 
-    // Three-point style arena lighting for clear silhouette readability
-    const hemi = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.95);
+    // Crisp anime cel-shading lighting rig (bright key + cool sky fill + subtle magenta/cyan rim)
+    const hemi = new THREE.HemisphereLight(0xf0f9ff, 0x262942, 0.85);
     this.scene.add(hemi);
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
-    keyLight.position.set(16, 28, 12);
+    const keyLight = new THREE.DirectionalLight(0xfffbeb, 1.35);
+    keyLight.position.set(16, 28, 14);
     this.scene.add(keyLight);
-    const rimLight = new THREE.DirectionalLight(0x60a5fa, 0.45);
-    rimLight.position.set(-14, 14, -18);
+    const rimLight = new THREE.DirectionalLight(0x7dd3fc, 0.55);
+    rimLight.position.set(-16, 14, -18);
     this.scene.add(rimLight);
 
     // Flat Arena floor + grid (dynamically resized for 40m arena vs 120m operation field)
@@ -92,6 +98,10 @@ export class CharacterRenderer {
     this.scene.add(this.commandPreviewGroup);
     this.scene.add(this.strategyGroup);
     this.effects = new EffectsRenderer(this.scene);
+
+    // Preload generated anime VFX textures & Blender GLB models asynchronously
+    preloadExternalVfxTextures();
+    modelLibrary.preloadAll();
   }
 
   resize(width: number, height: number): void {
@@ -100,6 +110,27 @@ export class CharacterRenderer {
 
   syncAndRender(sim: Simulation, camera: THREE.PerspectiveCamera, realDt: number): void {
     this.ensureFieldScale(sim.config.arenaHalfSize);
+
+    // Hot-swap procedural fallback rigs to Blender GLB models as soon as they finish loading
+    if (modelLibrary.loadedVersion !== this.lastModelVersion) {
+      this.lastModelVersion = modelLibrary.loadedVersion;
+      for (const [id, rig] of this.unitRigs.entries()) {
+        if (
+          (!rig.usesRiggedGlb && modelLibrary.has('heroine_rigged')) ||
+          (!rig.usesGlbWeapon && modelLibrary.has('charm_weapon'))
+        ) {
+          this.scene.remove(rig.group);
+          this.unitRigs.delete(id);
+        }
+      }
+      for (const [id, rig] of this.enemyRigs.entries()) {
+        if (!rig.usesGlb) {
+          this.scene.remove(rig.group);
+          this.enemyRigs.delete(id);
+        }
+      }
+    }
+
     const isFrozen = sim.modeManager.isSimulationFrozen() || sim.cinematicPaused;
     this.syncUnits(sim, realDt, isFrozen);
     this.syncEnemies(sim, realDt, isFrozen);
